@@ -9,6 +9,7 @@
 </head>
 <body>
     <div class="container mt-5">
+        <div id="alertContainer"></div>
         <div class="card mb-5">
             <div class="card-header">
                 <h3>Submit Product</h3>
@@ -16,7 +17,7 @@
             <div class="card-body">
                 <form id="productForm">
 
-                    <input type="hidden" id="proudctId" />
+                    <input type="hidden" id="productId" />
 
                     <div class="mb-3">
                         <label>Product Name</label>
@@ -30,7 +31,7 @@
                         <label>Price per Item</label>
                         <input type="number" step="0.01" id="price" class="form-control" required>
                     </div>
-                    <button type="submit" class="btn btn-primary">Submit</button>
+                    <button type="submit" id="submitBtn" class="btn btn-primary">Submit</button>
                 </form>
             </div>
         </div>
@@ -68,6 +69,17 @@
         const tbody = document.getElementById('productTableBody');
         const sumTotalEl = document.getElementById('sumTotal');
         const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+        const submitBtn = document.getElementById('submitBtn');
+        const productIdInput = document.getElementById('productId');
+        const alertContainer = document.getElementById('alertContainer');
+
+        const showAlert = (message, type = 'success') => {
+            alertContainer.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>`;
+            setTimeout(() => { alertContainer.innerHTML = ''; }, 3000);
+        };
 
         // Fetch products and update the table
         const loadProducts = async () => {
@@ -108,18 +120,51 @@
                 price: document.getElementById('price').value
             };
 
-            await fetch('/products', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken
-                },
-                body: JSON.stringify(data)
-            });
+            const id = productIdInput.value;
+
+            if (id) {
+                // If ID exist then edit or update
+                await fetch('/products/' + id, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify(data)
+                });
+                
+                // Reset the form
+                productIdInput.value = '';
+                submitBtn.innerText = 'Submit';
+                submitBtn.classList.replace('btn-warning', 'btn-primary');
+                showAlert('Product updated successfully!');
+            } else {
+                // If no ID exists, submit new product
+                await fetch('/products', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken
+                    },
+                    body: JSON.stringify(data)
+                });
+                showAlert('Product added successfully!');
+            }
 
             form.reset(); // Clear the form
             loadProducts(); // Refresh the table
         });
+
+        const editProduct = async (id, name, quantity, price) => {
+            productIdInput.value = id;
+            document.getElementById('name').value = name;
+            document.getElementById('quantity').value = quantity;
+            document.getElementById('price').value = price;
+
+            // Change submit button to update
+            submitBtn.innerText = 'Update Product';
+            submitBtn.classList.replace('btn-primary', 'btn-warning');
+        };
 
         // Load products to init
         loadProducts();
